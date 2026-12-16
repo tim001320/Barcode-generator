@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#4f46e5">
+  <meta name="description" content="完全离线的二维码与条形码生成、扫描工具，支持电脑与安卓手机安装使用。">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <title>条码工坊 · 离线二维码与条码工具</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h2v8H3v-8zm4 0h2v8H7v-8zm4 0h4v2h-4v-2zm0 4h4v2h-4v-2zm6-4h2v8h-2v-8zm4 0h2v8h-2v-8z"/></svg>
+        </div>
+        <div class="brand-text">
+          <h1>条码工坊</h1>
+          <p>二维码 · 条形码 · 扫描识别</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="ver-chip" id="appVer" title="本版字体设置只作用于生成图片上的文字">v7 码图文字版</span>
+        <span class="status-chip" id="netStatus"><span class="dot"></span><span id="netStatusText">离线可用</span></span>
+        <button class="icon-btn" id="themeBtn" title="切换主题" aria-label="切换主题">
+          <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-5.4-5.4c0-1.79.88-3.37 2.22-4.34C12.92 3.04 12.46 3 12 3z"/></svg>
+        </button>
+      </div>
+    </header>
+
+
+    <nav class="tabbar" role="tablist" aria-label="主功能">
+      <button class="tab active" data-tab="generate" role="tab" aria-selected="true">
+        <svg viewBox="0 0 24 24" width="19" height="19"><path fill="currentColor" d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h4v4H3v-4zm6 0h4v4H9v-4zm6 0h4v4h-4v-4zm-9 6h4v2H6v-2zm6 0h4v2h-4v-2zm6 0h2v2h-2v-2z"/></svg>
+        <span>生成</span>
+      </button>
+      <button class="tab" data-tab="scan" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" width="19" height="19"><path fill="currentColor" d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4zM2 11h20v2H2v-2zm3-3h2v8H5V8zm9 0h2v8h-2V8z"/></svg>
+        <span>扫码</span>
+      </button>
+      <button class="tab" data-tab="history" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" width="19" height="19"><path fill="currentColor" d="M13 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-2.05-4.95L13 10V3zm-1 4v5l4.5 2.7-1 1.7L11 13.5V7h1z"/></svg>
+        <span>历史</span>
+        <span class="tab-badge" id="historyBadge" hidden>0</span>
+      </button>
+      <button class="tab" data-tab="member" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" width="19" height="19"><path fill="currentColor" d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.3 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8L12 2z"/></svg>
+        <span>会员</span>
+      </button>
+    </nav>
+
+    <main class="main">
+      <!-- ==================== 生成 ==================== -->
+      <section class="panel-page active" id="page-generate" role="tabpanel">
+        <div class="toolbar-row">
+          <div class="segmented" id="codeTypeSwitch">
+            <button class="seg-btn active" data-type="qr">二维码 / 2D Code</button>
+            <button class="seg-btn" data-type="barcode">条形码 / 1D Barcode</button>
+          </div>
+          <div class="segmented" id="modeSwitch">
+            <button class="mode-btn active" data-mode="single">单张生成</button>
+            <button class="mode-btn" data-mode="batch">批量生成</button>
+          </div>
+        </div>
+
+        <div class="work-grid" id="singleWorkGrid">
+          <!-- 控制面板 -->
+          <div class="card controls-card">
+            <h2 class="card-title">内容设置</h2>
+
+            <div class="field" id="qrContentField">
+              <label for="qrKind">二维码类型</label>
+              <select id="qrKind">
+                <option value="QR" selected>QR Code（标准二维码）</option>
+                <option value="DM">Data Matrix（DataMatrix 码）</option>
+                <option value="AZTEC">Aztec Code（阿兹特克码）</option>
+                <option value="PDF417">PDF417（多行堆叠码）</option>
+              </select>
+              <label for="qrText" style="margin-top:12px">文本内容 <span class="hint">支持中文、网址、手机号等</span></label>
+              <textarea id="qrText" rows="4" placeholder="请输入要编码的内容"></textarea>
+              <div class="field-meta"><span id="qrCharCount">0 字符</span><span id="qrByteHint"></span></div>
+            </div>
+
+            <div class="field" id="barContentField" hidden>
+              <label for="barText">条码数据 <span class="hint">仅支持对应格式允许的字符</span></label>
+              <input type="text" id="barText" value="" placeholder="请输入条码数据" autocomplete="off" spellcheck="false">
+              <div class="field-meta"><span id="barValidHint"></span></div>
+            </div>
+
+            <div class="field" id="barFormatField" hidden>
+              <label for="barFormat">条码格式</label>
+              <select id="barFormat">
+                <optgroup label="常用条码">
+                  <option value="CODE128" selected>CODE128（通用，支持数字字母）</option>
+                  <option value="CODE39">CODE39（数字字母）</option>
+                  <option value="CODE93">CODE93（数字字母）</option>
+                  <option value="EAN13">EAN-13（商品条码，13 位）</option>
+                  <option value="EAN8">EAN-8（商品条码，8 位）</option>
+                  <option value="UPC">UPC-A（商品条码，12 位）</option>
+                  <option value="UPCE">UPC-E（缩短版 UPC，6/8 位）</option>
+                  <option value="ITF">ITF-14（物流外箱，14 位）</option>
+                  <option value="CODABAR">CODABAR（血库 / 图书馆）</option>
+                </optgroup>
+                <optgroup label="图书与期刊">
+                  <option value="ISBN">ISBN（图书，10/13 位）</option>
+                  <option value="ISSN">ISSN（期刊，8 位）</option>
+                </optgroup>
+                <optgroup label="工业与物流">
+                  <option value="MSI">MSI / Plessey（仓储标识）</option>
+                  <option value="PLESSEY">Plessey（旧式仓储码）</option>
+                  <option value="CODE11">CODE11（电信 / 电话）</option>
+                  <option value="TELEPEN">Telepen（图书馆）</option>
+                  <option value="PHARMACODE">Pharmacode（药品包装）</option>
+                </optgroup>
+                <optgroup label="GS1 DataBar">
+                  <option value="DATABAROMNI">GS1 DataBar 全向（13/14 位）</option>
+                  <option value="DATABARLIMITED">GS1 DataBar 限定（13/14 位）</option>
+                  <option value="DATABAREXPANDED">GS1 DataBar 扩展（13/14 位）</option>
+                </optgroup>
+              </select>
+            </div>
+
+            <div class="divider"></div>
+            <h2 class="card-title">样式设置</h2>
+
+            <div class="field" id="qrSizeField">
+              <label for="qrSize">图片尺寸 <span class="value-tag" id="qrSizeVal">512 px</span></label>
+              <input type="range" id="qrSize" min="128" max="1024" step="32" value="512">
+            </div>
+
+            <div class="field" id="qrEclField">
+              <label for="qrEcl">容错级别 <span class="hint">级别越高越耐遮挡，但码点更密</span></label>
+              <select id="qrEcl">
+                <option value="L">L · 低（约 7%）</option>
+                <option value="M" selected>M · 中（约 15%）</option>
+                <option value="Q">Q · 较高（约 25%）</option>
+                <option value="H">H · 高（约 30%）</option>
+              </select>
+            </div>
+
+            <div class="field two-col" id="barSizeFields" hidden>
+              <div>
+                <label for="barWidth">条宽 <span class="value-tag" id="barWidthVal">2 px</span></label>
+                <input type="range" id="barWidth" min="1" max="6" step="0.5" value="2">
+              </div>
+              <div>
+                <label for="barHeight">高度 <span class="value-tag" id="barHeightVal">100 px</span></label>
+                <input type="range" id="barHeight" min="40" max="200" step="4" value="100">
+              </div>
+            </div>
+
+            <div class="field two-col">
+              <div>
+                <label for="fgColor">前景色</label>
+                <div class="color-wrap"><input type="color" id="fgColor" value="#111827"><span id="fgColorHex">#111827</span></div>
+              </div>
+              <div>
+                <label for="bgColor">背景色</label>
+                <div class="color-wrap"><input type="color" id="bgColor" value="#ffffff"><span id="bgColorHex">#FFFFFF</span></div>
+              </div>
+            </div>
+
+            <div class="field two-col" id="qrMarginField">
+              <div>
+                <label for="qrMargin">留白边距 <span class="value-tag" id="qrMarginVal">4</span></label>
+                <input type="range" id="qrMargin" min="0" max="10" step="1" value="4">
+              </div>
+              <div class="switch-row">
+                <label class="switch-label" for="transparentBg">透明背景</label>
+                <label class="switch"><input type="checkbox" id="transparentBg"><span class="slider"></span></label>
+              </div>
+            </div>
+
+            <div class="field" id="barOptionFields">
+              <label class="check-row"><input type="checkbox" id="showValue" checked><span>在生成的码图下方显示文字标签</span></label>
+              <p class="field-note">下面的字体和字号<strong>只作用于生成的 PNG / SVG 码图上的文字标签</strong>，软件界面的文字、字号、缩放完全不变。二维码、条形码及 DataMatrix / Aztec / PDF417 均可显示。</p>
+            </div>
+
+            <div class="field" id="fontFields">
+              <label for="fontFamily">码图文字字体 <span class="hint">仅导出图片生效</span></label>
+              <select id="fontFamily">
+                <option value="monospace" selected>等宽体 Monospace</option>
+                <option value="'Courier New', Courier, monospace">Courier New</option>
+                <option value="Arial, Helvetica, sans-serif">Arial / Helvetica</option>
+                <option value="'Times New Roman', Times, serif">Times New Roman</option>
+                <option value="Georgia, serif">Georgia</option>
+                <option value="Verdana, sans-serif">Verdana</option>
+                <option value="'Microsoft YaHei', '微软雅黑', sans-serif">微软雅黑</option>
+                <option value="SimHei, '黑体', sans-serif">黑体</option>
+                <option value="SimSun, '宋体', serif">宋体</option>
+                <option value="KaiTi, '楷体', serif">楷体</option>
+                <option value="FangSong, '仿宋', serif">仿宋</option>
+              </select>
+            </div>
+
+            <div class="field" id="fontSizeField">
+              <label for="fontSize">码图文字字号 <span class="value-tag" id="fontSizeVal">18 px</span></label>
+              <input type="range" id="fontSize" min="10" max="72" step="1" value="18">
+            </div>
+
+            <p class="error-text" id="genError" hidden></p>
+          </div>
+
+          <!-- 预览面板 -->
+          <div class="card preview-card">
+            <h2 class="card-title">实时预览 <span class="live-dot"></span></h2>
+            <div class="preview-stage" id="previewStage">
+              <div class="preview-inner" id="previewInner">
+                <div class="empty-state" id="previewEmpty">请先输入二维码 / 条码内容</div>
+                <canvas id="qrCanvas" class="preview-canvas" style="display:none"></canvas>
+                <svg id="barSvg" class="preview-svg" xmlns="http://www.w3.org/2000/svg" style="display:none"></svg>
+              </div>
+            </div>
+            <div class="preview-info" id="previewInfo">等待输入内容</div>
+            <div class="action-grid">
+              <button class="btn primary" id="downloadPngBtn">
+                <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 3v12l4-4 1.4 1.4L11 18.8 4.6 12.4 6 11l4 4V3h2zM4 19h16v2H4v-2z"/></svg>
+                下载 PNG
+              </button>
+              <button class="btn" id="downloadSvgBtn">
+                <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 3v12l4-4 1.4 1.4L11 18.8 4.6 12.4 6 11l4 4V3h2zM4 19h16v2H4v-2z"/></svg>
+                下载 SVG
+              </button>
+              <button class="btn" id="copyBtn">
+                <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg>
+                复制图片
+              </button>
+              <button class="btn" id="saveHistoryBtn">
+                <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-2.05-4.95L13 10V3zm-1 4h2v5l4 2.4-1 1.6L11 13V7z"/></svg>
+                存入历史
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 批量生成 -->
+        <div class="card batch-card" id="batchPanel" hidden>
+          <div class="batch-head">
+            <div>
+              <h2 class="card-title">批量生成</h2>
+              <p class="subtitle">每行一个内容，沿用当前码制与样式；可一次导出 ZIP 或拼版大图</p>
+            </div>
+            <div class="batch-count" id="batchCount">0 项</div>
+          </div>
+          <div class="batch-grid">
+            <div>
+              <label class="batch-label">内容列表（每行一项）</label>
+              <textarea id="batchInput" rows="9" placeholder="每行输入一个内容"></textarea>
+              <div class="batch-actions">
+                <button class="btn" id="batchImportBtn">导入 TXT / CSV</button>
+                <input type="file" id="batchFileInput" accept=".txt,.csv,text/plain,text/csv" hidden>
+              </div>
+              <div class="batch-export">
+                <button class="btn primary" id="batchZipPngBtn">下载 ZIP（PNG）</button>
+                <button class="btn primary" id="batchZipSvgBtn">下载 ZIP（SVG）</button>
+                <button class="btn" id="batchSheetBtn">下载拼版大图</button>
+                <button class="btn" id="batchSaveHistoryBtn">全部存入历史</button>
+              </div>
+              <p class="error-text" id="batchError" hidden></p>
+            </div>
+            <div>
+              <label class="batch-label">预览（最多显示 30 项）</label>
+              <div class="batch-preview" id="batchPreview"><div class="empty-state">输入内容后自动生成预览</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 联系与赞助二维码 -->
+        <div class="card creator-card" id="creatorQrCard">
+          <h2 class="card-title">联系与赞助</h2>
+          <div class="creator-qr-grid">
+            <figure class="creator-qr-item">
+              <img src="icons/contact-wechat.png" alt="联系制作者微信二维码">
+              <figcaption>联系制作者</figcaption>
+            </figure>
+            <figure class="creator-qr-item">
+              <img src="icons/sponsor-wechat.jpg" alt="赞助制作者微信二维码">
+              <figcaption>赞助制作者</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 扫码 ==================== -->
+      <section class="panel-page" id="page-scan" role="tabpanel">
+        <div class="work-grid scan-grid">
+          <div class="card camera-card">
+            <h2 class="card-title">摄像头扫码 <span class="engine-tag" id="engineTag">检测中…</span></h2>
+            <div class="camera-stage" id="cameraStage">
+              <video id="cameraVideo" playsinline muted autoplay></video>
+              <canvas id="cameraCanvas" hidden></canvas>
+              <div class="scan-frame" id="scanFrame"><span></span><span></span><span></span><span></span></div>
+              <div class="camera-placeholder" id="cameraPlaceholder">
+                <svg viewBox="0 0 24 24" width="46" height="46"><path fill="currentColor" d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4zM2 11h20v2H2v-2z"/></svg>
+                <p>点击下方按钮开启摄像头</p>
+                <small>摄像头画面仅在本机处理，不会上传</small>
+              </div>
+              <div class="beep-flash" id="beepFlash"></div>
+            </div>
+            <div class="camera-controls">
+              <button class="btn primary" id="startCameraBtn">开启摄像头</button>
+              <button class="btn" id="switchCameraBtn" hidden>切换前后摄像头</button>
+              <button class="btn" id="stopCameraBtn" hidden>停止</button>
+              <label class="toggle-label"><input type="checkbox" id="soundToggle" checked> 提示音</label>
+            </div>
+          </div>
+
+          <div class="card result-card">
+            <h2 class="card-title">识别结果</h2>
+            <div class="file-drop" id="fileDrop">
+              <input type="file" id="imageInput" accept="image/*" hidden>
+              <svg viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 16H5v-3.5l3.5-3.5 2.5 2.5 4-4L19 14.5V19zm-5-9.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg>
+              <p><strong>点击选择图片</strong> 或拖拽图片到此处</p>
+              <small>支持从相册选取二维码/条码截图离线识别</small>
+            </div>
+            <div class="result-list" id="resultList">
+              <div class="empty-state" id="scanEmpty">暂无识别结果</div>
+            </div>
+            <button class="btn subtle wide" id="clearResultsBtn" hidden>清空结果</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 历史 ==================== -->
+      <section class="panel-page" id="page-history" role="tabpanel">
+        <div class="card history-card">
+          <div class="history-head">
+            <div>
+              <h2 class="card-title">历史记录</h2>
+              <p class="subtitle">生成与扫描记录保存在本机，不会上传</p>
+            </div>
+            <button class="btn danger" id="clearHistoryBtn">清空历史</button>
+          </div>
+          <div class="history-list" id="historyList">
+            <div class="empty-state">还没有记录，去生成一个二维码吧</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 会员 ==================== -->
+      <section class="panel-page" id="page-member" role="tabpanel">
+        <div class="card member-status-card">
+          <div class="member-head-row">
+            <div>
+              <h2 class="card-title">会员状态</h2>
+              <p class="subtitle">首年免费 · 一年期可累加，永久码直接升级</p>
+            </div>
+            <span class="member-badge" id="memberBadge">未激活</span>
+          </div>
+          <div class="countdown" aria-label="会员剩余时间">
+            <div class="countdown-cell"><strong id="memberDays">--</strong><span>天</span></div>
+            <div class="countdown-cell"><strong id="memberHours">--</strong><span>时</span></div>
+            <div class="countdown-cell"><strong id="memberMinutes">--</strong><span>分</span></div>
+            <div class="countdown-cell"><strong id="memberSeconds">--</strong><span>秒</span></div>
+          </div>
+          <p class="member-remaining" id="memberRemaining">尚未激活，激活后开始倒计时</p>
+          <div class="member-dates">
+            <span>生效：<b id="memberStart">—</b></span>
+            <span>到期：<b id="memberExpire">—</b></span>
+          </div>
+          <p class="field-note" id="memberNote">输入会员码激活：一年期可累加年限，永久码直接变为永久账户。</p>
+        </div>
+
+        <div class="card member-activate-card">
+          <h2 class="card-title">激活码</h2>
+          <label for="activateCode">会员码（30 位字母数字）</label>
+          <div class="activate-row">
+            <input type="text" id="activateCode" maxlength="30" autocomplete="off" spellcheck="false" placeholder="粘贴会员码清单中的代码">
+            <button class="btn primary" id="activateBtn">激活</button>
+          </div>
+          <p class="activate-msg" id="activateMsg" hidden></p>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="footer">
+      <span>条码工坊 · 完全离线运行 · 数据仅存本机</span>
+      <button class="link-btn" id="installBtn" hidden>安装到桌面 / 主屏幕</button>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/qrcode.min.js"></script>
+  <script src="js/JsBarcode.all.min.js"></script>
+  <script src="js/zxing.min.js"></script>
+  <script src="js/jsqr.min.js"></script>
+  <script src="js/bwip-js.min.js"></script>
+  <script src="js/jszip.min.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

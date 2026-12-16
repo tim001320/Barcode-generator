@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>条码工坊 · 卸载</title>
+<HTA:APPLICATION
+  ID="BarcodeStudioUninstall"
+  APPLICATIONNAME="条码工坊 卸载"
+  BORDER="thin"
+  CAPTION="yes"
+  SHOWINTASKBAR="yes"
+  SINGLEINSTANCE="yes"
+  SYSMENU="yes"
+  MINIMIZEBUTTON="no"
+  MAXIMIZEBUTTON="no"
+  SCROLL="no"
+  INNERBORDER="no"
+  SELECTION="no"
+  WINDOWSTATE="normal"
+>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family:"Microsoft YaHei","微软雅黑",sans-serif; margin:0; padding:24px 28px 18px; background:#f4f5f9; color:#1f2937; font-size:13px; }
+  h1 { font-size:21px; margin:0 0 4px; color:#b91c1c; }
+  .sub { color:#6b7280; font-size:12.5px; margin:0 0 18px; }
+  .box { background:#fff; border:1px solid #e5e7eb; border-radius:10px; padding:15px 17px; margin-bottom:13px; }
+  .lbl { font-weight:600; display:block; margin-bottom:7px; }
+  #rootPath { padding:10px 11px; border:1px solid #d1d5db; border-radius:7px; font-family:Consolas,"Courier New",monospace; font-size:12px; color:#374151; background:#f8f9fc; white-space:pre-wrap; word-break:break-all; }
+  #btnMain { width:100%; font-family:inherit; font-size:16px; font-weight:700; letter-spacing:2px; padding:14px 0; border:1px solid #b91c1c; border-radius:10px; background:#b91c1c; color:#fff; cursor:pointer; }
+  #btnMain:hover { background:#991b1b; }
+  #btnMain:disabled { background:#e5e7eb; border-color:#e5e7eb; color:#9ca3af; cursor:default; }
+  #status { background:#111827; color:#fca5a5; font-family:Consolas,"Courier New",monospace; font-size:11.5px; padding:11px 12px; border-radius:8px; height:104px; overflow:auto; white-space:pre-wrap; word-break:break-all; margin-top:13px; }
+  .hint { color:#6b7280; font-size:11.5px; line-height:1.7; margin:11px 0 0; }
+  .footer { margin-top:10px; font-size:11.5px; color:#6b7280; }
+  .link { color:#4f46e5; cursor:pointer; text-decoration:underline; }
+</style>
+<script language="JScript">
+function jsDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+</script>
+<script language="VBScript">
+Dim fso, sh, selfDir, root, pkgMode, cfgDir
+
+Set fso = CreateObject("Scripting.FileSystemObject")
+Set sh  = CreateObject("WScript.Shell")
+cfgDir = sh.ExpandEnvironmentStrings("%APPDATA%") & "\BarcodeStudio"
+
+' 本 HTA 所在目录
+Function ScriptDir()
+  Dim u, p, cl, q, cand
+  p = ""
+  u = jsDecode(document.URL)
+  If InStr(u, "?") > 0 Then u = Left(u, InStr(u, "?") - 1)
+  cand = Replace(Mid(u, 9), "/", "\")
+  If fso.FileExists(cand) Then p = cand
+  If p = "" Then
+    cl = Trim(Replace(BarcodeStudioUninstall.commandLine, Chr(34), ""))
+    q = InStr(LCase(cl), ".hta")
+    If q > 0 Then
+      cand = Left(cl, q + 3)
+      If InStr(cand, " ") > 0 Then cand = Mid(cand, InStrRev(cand, " ") + 1)
+      p = Replace(cand, "/", "\")
+    End If
+  End If
+  If p = "" Then p = cand
+  ScriptDir = fso.GetParentFolderName(p)
+End Function
+
+Function NormPath(p)
+  Dim r
+  On Error Resume Next
+  r = fso.GetAbsolutePathName(p)
+  Err.Clear : On Error Goto 0
+  If r = "" Then r = p
+  If Right(r, 1) = "\" Then r = Left(r, Len(r) - 1)
+  NormPath = r
+End Function
+
+Function CfgFile()
+  CfgFile = cfgDir & "\install-path.txt"
+End Function
+
+Function DesktopPath()
+  Dim p, u
+  u = sh.ExpandEnvironmentStrings("%USERPROFILE%")
+  p = u & "\Desktop"
+  If Not fso.FolderExists(p) Then p = u & "\OneDrive\Desktop"
+  If Not fso.FolderExists(p) Then p = u & "\OneDrive - Personal\Desktop"
+  If Not fso.FolderExists(p) Then p = sh.SpecialFolders("Desktop")
+  DesktopPath = p
+End Function
+
+Function ProgramsPath()
+  Dim p
+  p = sh.ExpandEnvironmentStrings("%APPDATA%") & "\Microsoft\Windows\Start Menu\Programs"
+  If Not fso.FolderExists(p) Then p = sh.SpecialFolders("Programs")
+  ProgramsPath = p
+End Function
+
+' 安装目录：优先读安装记录，其次本文件所在目录，最后默认目录
+Function ResolveRoot()
+  Dim tf, saved, d
+  saved = ""
+  If fso.FileExists(CfgFile()) Then
+    On Error Resume Next
+    Set tf = fso.OpenTextFile(CfgFile(), 1)
+    If Not tf.AtEndOfStream Then saved = Trim(tf.ReadLine())
+    tf.Close
+    Err.Clear : On Error Goto 0
+  End If
+  If saved <> "" And fso.FolderExists(saved) Then
+    ResolveRoot = NormPath(saved)
+    Exit Function
+  End If
+  If fso.FileExists(selfDir & "\BarcodeStudio.exe") Then
+    ResolveRoot = NormPath(selfDir)
+    Exit Function
+  End If
+  d = sh.ExpandEnvironmentStrings("%LOCALAPPDATA%") & "\BarcodeStudio"
+  If fso.FolderExists(d) Then
+    ResolveRoot = NormPath(d)
+  Else
+    ResolveRoot = ""
+  End If
+End Function
+
+Sub Log(t)
+  Dim el
+  Set el = document.getElementById("status")
+  el.innerText = el.innerText & t & vbCrLf
+  el.scrollTop = el.scrollHeight
+End Sub
+
+' 拼一段 VBScript，等本窗口退出后再删文件，避免文件被占用
+Function BuildCleaner(keepFiles)
+  Dim lines, arr, i, tf, p, n
+  lines = "Option Explicit" & vbCrLf
+  lines = lines & "Dim fso, sh, i, k, lnks, tmp" & vbCrLf
+  lines = lines & "Set fso = CreateObject(""Scripting.FileSystemObject"")" & vbCrLf
+  lines = lines & "Set sh = CreateObject(""WScript.Shell"")" & vbCrLf
+  lines = lines & "WScript.Sleep 1500" & vbCrLf
+  lines = lines & "sh.Run ""taskkill /f /im BarcodeStudio.exe"", 0, True" & vbCrLf
+
+  arr = Array("条码工坊.lnk", "安装条码工坊.lnk", "卸载条码工坊.lnk", "使用条码工坊.lnk", _
+              "条码生成器.lnk", "二维码生成.lnk", "Barcode Studio.lnk", "启动程序.lnk")
+  lines = lines & "lnks = Array("
+  For i = 0 To UBound(arr)
+    If i > 0 Then lines = lines & ", "
+    lines = lines & """" & CleanStr(DesktopPath() & "\" & arr(i)) & """"
+  Next
+  For i = 0 To UBound(arr)
+    lines = lines & ", """ & CleanStr(ProgramsPath() & "\" & arr(i)) & """"
+  Next
+  lines = lines & ", """ & CleanStr(root & "\卸载条码工坊.lnk") & """"
+  lines = lines & ", """ & CleanStr(root & "\条码工坊.lnk") & """)" & vbCrLf
+
+  lines = lines & "For k = 0 To UBound(lnks)" & vbCrLf
+  lines = lines & "  On Error Resume Next" & vbCrLf
+  lines = lines & "  If fso.FileExists(lnks(k)) Then fso.DeleteFile lnks(k), True" & vbCrLf
+  lines = lines & "  Err.Clear" & vbCrLf
+  lines = lines & "  On Error Goto 0" & vbCrLf
+  lines = lines & "Next" & vbCrLf
+
+  If Not keepFiles Then
+    lines = lines & "For i = 1 To 40" & vbCrLf
+    lines = lines & "  On Error Resume Next" & vbCrLf
+    lines = lines & "  If fso.FolderExists(""" & CleanStr(root) & """) Then fso.DeleteFolder """ & CleanStr(root) & """, True" & vbCrLf
+    lines = lines & "  Err.Clear" & vbCrLf
+    lines = lines & "  On Error Goto 0" & vbCrLf
+    lines = lines & "  If Not fso.FolderExists(""" & CleanStr(root) & """) Then Exit For" & vbCrLf
+    lines = lines & "  WScript.Sleep 350" & vbCrLf
+    lines = lines & "Next" & vbCrLf
+  End If
+
+  lines = lines & "On Error Resume Next" & vbCrLf
+  lines = lines & "If fso.FolderExists(""" & CleanStr(cfgDir) & """) Then fso.DeleteFolder """ & CleanStr(cfgDir) & """, True" & vbCrLf
+  lines = lines & "Err.Clear" & vbCrLf
+  lines = lines & "On Error Goto 0" & vbCrLf
+  ' 删除临时脚本自身
+  lines = lines & "tmp = WScript.ScriptFullName" & vbCrLf
+  lines = lines & "sh.Run ""cmd /c ping -n 3 127.0.0.1 >nul & del /f /q "" & Chr(34) & tmp & Chr(34), 0, False" & vbCrLf
+
+  p = sh.ExpandEnvironmentStrings("%TEMP%") & "\barcode-uninstall-" & CStr(Hour(Now)) & CStr(Minute(Now)) & CStr(Second(Now)) & ".vbs"
+  Set tf = fso.CreateTextFile(p, True, True)
+  tf.Write lines
+  tf.Close
+  BuildCleaner = p
+End Function
+
+Function CleanStr(s)
+  CleanStr = Replace(s, """", "")
+End Function
+
+Sub RefreshUI()
+  root = ResolveRoot()
+  pkgMode = False
+  If root = "" Then
+    document.getElementById("rootPath").innerText = "未找到安装目录（可能已经卸载）"
+    document.getElementById("btnMain").disabled = True
+    Exit Sub
+  End If
+  ' 安装包目录内就地使用（安装目录 = 安装包\app）时只删快捷方式，避免误删安装包
+  If fso.FileExists(fso.GetParentFolderName(root) & "\安装.hta") Then pkgMode = True
+  document.getElementById("btnMain").disabled = False
+  document.getElementById("rootPath").innerText = root
+  If pkgMode Then Log "[提示] 程序位于安装包目录内，将只删除快捷方式，运行文件保留。"
+End Sub
+
+Sub DoUninstall(keepFiles)
+  Dim vbs
+  If root = "" Then Exit Sub
+  If pkgMode Then keepFiles = True
+  vbs = BuildCleaner(keepFiles)
+  Log "[1/3] 结束正在运行的程序"
+  Log "[2/3] 删除桌面与开始菜单快捷方式"
+  If keepFiles Then
+    Log "[3/3] 保留程序文件，仅删除安装记录"
+  Else
+    Log "[3/3] 删除程序文件：" & root
+  End If
+  On Error Resume Next
+  sh.Run "wscript.exe """ & vbs & """", 0, False
+  If Err.Number <> 0 Then
+    Log "[错误] 无法启动卸载进程，请右键本文件选择「以管理员身份运行」。"
+    Err.Clear
+    Exit Sub
+  End If
+  On Error Goto 0
+  Log "[完成] 卸载已开始，窗口即将关闭。"
+  window.setTimeout "window.close()", 600
+End Sub
+
+Sub Window_OnLoad
+  selfDir = ScriptDir()
+  window.resizeTo 620, 440
+  RefreshUI
+  ' 静默卸载：mshta 卸载.hta /silent
+  If InStr(LCase(BarcodeStudioUninstall.commandLine), "/silent") > 0 Then
+    DoUninstall False
+    Exit Sub
+  End If
+  Log "卸载会结束条码工坊、删除快捷方式和安装目录。"
+  Log "想保留程序文件，请点下方「仅删除快捷方式」。"
+End Sub
+
+Sub btnMain_OnClick
+  If MsgBox("确定卸载条码工坊吗？" & vbCrLf & vbCrLf & "将删除：" & vbCrLf & _
+            "· 正在运行的程序" & vbCrLf & _
+            "· 桌面与开始菜单的快捷方式" & vbCrLf & _
+            "· 安装目录下的全部程序文件" & vbCrLf & vbCrLf & _
+            "此操作不可恢复。", vbYesNo + vbExclamation + vbDefaultButton2, "条码工坊 卸载") <> vbYes Then Exit Sub
+  DoUninstall False
+End Sub
+
+Sub lnkKeep_OnClick
+  If MsgBox("只删除快捷方式和安装记录，保留程序文件？", vbYesNo + vbQuestion, "条码工坊 卸载") <> vbYes Then Exit Sub
+  DoUninstall True
+End Sub
+</script>
+</head>
+<body>
+  <h1>卸载条码工坊</h1>
+  <p class="sub">结束程序、删除快捷方式与安装目录</p>
+
+  <div class="box">
+    <span class="lbl">安装目录</span>
+    <div id="rootPath">正在检测…</div>
+    <p class="hint">卸载前会先结束正在运行的条码工坊，再清理上面的目录。</p>
+  </div>
+
+  <input type="button" id="btnMain" value="开始卸载">
+  <div id="status"></div>
+
+  <div class="footer">
+    只想清掉图标、暂时保留程序？
+    <span class="link" id="lnkKeep">仅删除快捷方式</span>
+  </div>
+</body>
+</html>

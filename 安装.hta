@@ -1,0 +1,349 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>条码工坊 · 安装与使用</title>
+<HTA:APPLICATION
+  ID="BarcodeStudioSetup"
+  APPLICATIONNAME="条码工坊 安装与使用"
+  BORDER="thin"
+  CAPTION="yes"
+  SHOWINTASKBAR="yes"
+  SINGLEINSTANCE="yes"
+  SYSMENU="yes"
+  MINIMIZEBUTTON="no"
+  MAXIMIZEBUTTON="no"
+  SCROLL="no"
+  INNERBORDER="no"
+  SELECTION="no"
+  WINDOWSTATE="normal"
+  ICON="app\icons\app.ico"
+>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family:"Microsoft YaHei","微软雅黑",sans-serif; margin:0; padding:24px 28px 18px; background:#f4f5f9; color:#1f2937; font-size:13px; }
+  h1 { font-size:21px; margin:0 0 4px; color:#4f46e5; }
+  .sub { color:#6b7280; font-size:12.5px; margin:0 0 18px; }
+  .box { background:#fff; border:1px solid #e5e7eb; border-radius:10px; padding:15px 17px; margin-bottom:13px; }
+  .lbl { font-weight:600; display:block; margin-bottom:7px; }
+  .path-row { display:flex; gap:8px; }
+  #installPath { flex:1; min-width:0; padding:10px 11px; border:1px solid #d1d5db; border-radius:7px; font-family:Consolas,"Courier New",monospace; font-size:12px; color:#374151; background:#f8f9fc; }
+  #btnBrowse { padding:0 13px; border:1px solid #d1d5db; border-radius:7px; background:#fff; color:#4f46e5; font-weight:600; cursor:pointer; font-family:inherit; font-size:12px; }
+  #btnBrowse:hover { border-color:#4f46e5; }
+  #btnMain { width:100%; font-family:inherit; font-size:16px; font-weight:700; letter-spacing:2px; padding:14px 0; border:1px solid #4f46e5; border-radius:10px; background:#4f46e5; color:#fff; cursor:pointer; }
+  #btnMain:hover { background:#4338ca; }
+  #status { background:#111827; color:#a7f3d0; font-family:Consolas,"Courier New",monospace; font-size:11.5px; padding:11px 12px; border-radius:8px; height:104px; overflow:auto; white-space:pre-wrap; word-break:break-all; margin-top:13px; }
+  .hint { color:#6b7280; font-size:11.5px; line-height:1.7; margin:11px 0 0; }
+  .footer { margin-top:10px; font-size:11.5px; color:#6b7280; }
+  .link { color:#4f46e5; cursor:pointer; text-decoration:underline; }
+</style>
+<script language="JScript">
+// 中文目录名在 document.URL 里会被百分号编码，用 JScript 解码后交给 VBScript
+function jsDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+</script>
+<script language="VBScript">
+Dim fso, sh, pkgDir
+
+Set fso = CreateObject("Scripting.FileSystemObject")
+Set sh  = CreateObject("WScript.Shell")
+
+' 本 HTA 所在目录（安装包目录）
+Function ScriptDir()
+  Dim u, p, cl, q, cand
+  p = ""
+  u = jsDecode(document.URL)
+  If InStr(u, "?") > 0 Then u = Left(u, InStr(u, "?") - 1)
+  cand = Replace(Mid(u, 9), "/", "\")
+  If fso.FileExists(cand) Then p = cand
+  If p = "" Then
+    cl = Trim(Replace(BarcodeStudioSetup.commandLine, Chr(34), ""))
+    q = InStr(LCase(cl), ".hta")
+    If q > 0 Then
+      cand = Left(cl, q + 3)
+      If InStr(cand, " ") > 0 Then cand = Mid(cand, InStrRev(cand, " ") + 1)
+      p = Replace(cand, "/", "\")
+    End If
+  End If
+  If p = "" Then p = cand
+  ScriptDir = fso.GetParentFolderName(p)
+End Function
+
+Function CfgFile()
+  CfgFile = sh.ExpandEnvironmentStrings("%APPDATA%") & "\BarcodeStudio\install-path.txt"
+End Function
+
+Function NormPath(p)
+  Dim r
+  On Error Resume Next
+  r = fso.GetAbsolutePathName(p)
+  Err.Clear : On Error Goto 0
+  If r = "" Then r = p
+  If Right(r, 1) = "\" Then r = Left(r, Len(r) - 1)
+  NormPath = r
+End Function
+
+Function ResolveDesktop()
+  Dim p, u
+  u = sh.ExpandEnvironmentStrings("%USERPROFILE%")
+  p = u & "\Desktop"
+  If Not fso.FolderExists(p) Then p = u & "\OneDrive\Desktop"
+  If Not fso.FolderExists(p) Then p = u & "\OneDrive - Personal\Desktop"
+  If Not fso.FolderExists(p) Then p = sh.SpecialFolders("Desktop")
+  ResolveDesktop = p
+End Function
+
+Function ResolvePrograms()
+  Dim p
+  p = sh.ExpandEnvironmentStrings("%APPDATA%") & "\Microsoft\Windows\Start Menu\Programs"
+  If Not fso.FolderExists(p) Then p = sh.SpecialFolders("Programs")
+  ResolvePrograms = p
+End Function
+
+Sub Log(t)
+  Dim el
+  Set el = document.getElementById("status")
+  el.innerText = el.innerText & t & vbCrLf
+  el.scrollTop = el.scrollHeight
+End Sub
+
+' 递归复制目录
+Sub CopyTree(src, dst)
+  Dim f, d
+  If Not fso.FolderExists(dst) Then fso.CreateFolder dst
+  For Each f In fso.GetFolder(src).Files
+    fso.CopyFile f.Path, dst & "\" & f.Name, True
+  Next
+  For Each d In fso.GetFolder(src).SubFolders
+    CopyTree d.Path, dst & "\" & d.Name
+  Next
+End Sub
+
+Function MakeShortcut(lnkPath, target, workdir, icon, desc, args)
+  On Error Resume Next
+  Dim sc
+  Set sc = sh.CreateShortcut(lnkPath)
+  sc.TargetPath = target
+  If args <> "" Then sc.Arguments = args
+  sc.WorkingDirectory = workdir
+  sc.IconLocation = icon & ",0"
+  sc.Description = desc
+  sc.Save
+  If Err.Number <> 0 Or Not fso.FileExists(lnkPath) Then
+    MakeShortcut = ""
+  Else
+    MakeShortcut = lnkPath
+  End If
+  Err.Clear
+  On Error Goto 0
+End Function
+
+Sub RemoveShortcuts(d, m)
+  On Error Resume Next
+  Dim arr, i
+  arr = Array(d & "\安装条码工坊.lnk", d & "\条码工坊.lnk", d & "\卸载条码工坊.lnk", d & "\条码生成器.lnk", d & "\使用条码工坊.lnk", _
+              d & "\二维码生成.lnk", d & "\Barcode Studio.lnk", d & "\启动程序.lnk", _
+              m & "\安装条码工坊.lnk", m & "\条码工坊.lnk", m & "\卸载条码工坊.lnk", m & "\条码生成器.lnk", m & "\使用条码工坊.lnk", _
+              m & "\二维码生成.lnk", m & "\Barcode Studio.lnk", m & "\启动程序.lnk", _
+              sh.SpecialFolders("Desktop") & "\安装条码工坊.lnk", _
+              sh.SpecialFolders("Desktop") & "\条码工坊.lnk", _
+              sh.SpecialFolders("Desktop") & "\卸载条码工坊.lnk", _
+              sh.SpecialFolders("Desktop") & "\条码生成器.lnk", _
+              sh.SpecialFolders("Desktop") & "\使用条码工坊.lnk", _
+              sh.SpecialFolders("Desktop") & "\二维码生成.lnk", _
+              sh.SpecialFolders("Desktop") & "\Barcode Studio.lnk", _
+              sh.SpecialFolders("Programs") & "\安装条码工坊.lnk", _
+              sh.SpecialFolders("Programs") & "\卸载条码工坊.lnk", _
+              sh.SpecialFolders("Programs") & "\条码工坊.lnk", _
+              sh.SpecialFolders("Programs") & "\使用条码工坊.lnk", _
+              sh.SpecialFolders("Programs") & "\二维码生成.lnk", _
+              sh.SpecialFolders("Programs") & "\Barcode Studio.lnk")
+  For i = 0 To UBound(arr)
+    If fso.FileExists(arr(i)) Then fso.DeleteFile arr(i), True
+  Next
+  Err.Clear
+  On Error Goto 0
+End Sub
+
+' 安装：把程序文件复制到自定义路径，并创建两个分开的快捷方式
+Sub DoInstall(ByRef ok)
+  Dim chosen, root, srcApp, exe, launcher, ico, useIco, installerPath, d, m
+  Dim r1, r2, r3, uninst, cfgDir, tf
+  ok = False
+  chosen = Trim(document.getElementById("installPath").value)
+  If chosen = "" Then
+    Log "[错误] 请先填写安装路径。"
+    Exit Sub
+  End If
+  On Error Resume Next
+  chosen = fso.GetAbsolutePathName(chosen)
+  If Err.Number <> 0 Then
+    Log "[错误] 安装路径无效。"
+    Err.Clear : On Error Goto 0
+    Exit Sub
+  End If
+  On Error Goto 0
+  chosen = NormPath(chosen)
+
+  installerPath = pkgDir & "\安装.hta"
+  srcApp = pkgDir & "\app"
+  exe = srcApp & "\BarcodeStudio.exe"
+  launcher = srcApp & "\launch-app.vbs"
+  If Not fso.FileExists(exe) Or Not fso.FileExists(launcher) Then
+    Log "[错误] 安装包不完整，找不到 app\BarcodeStudio.exe 或 app\launch-app.vbs"
+    Exit Sub
+  End If
+
+  ' 默认路径（安装包目录）就地使用 app 子目录；其它路径复制 app 内容到该目录
+  If LCase(chosen) = LCase(NormPath(pkgDir)) Then
+    root = srcApp
+  Else
+    root = chosen
+    CopyTree srcApp, root
+    If Not fso.FileExists(root & "\BarcodeStudio.exe") Then
+      Log "[错误] 复制程序文件失败，请检查目标目录权限。"
+      Exit Sub
+    End If
+    If fso.FileExists(pkgDir & "\使用说明.txt") Then fso.CopyFile pkgDir & "\使用说明.txt", root & "\使用说明.txt", True
+  End If
+  ' 安装目录只放运行文件：不保留会员码清单，也不放安装程序本身
+  ' 默认路径时 root 是 app 子目录，绝不动安装包根目录的清单
+  If LCase(chosen) <> LCase(NormPath(pkgDir)) Then
+    On Error Resume Next
+    If fso.FileExists(root & "\会员码清单.txt") Then fso.DeleteFile root & "\会员码清单.txt", True
+    If fso.FileExists(root & "\安装.hta") Then fso.DeleteFile root & "\安装.hta", True
+    Err.Clear : On Error Goto 0
+  End If
+  ico = root & "\icons\app.ico"
+  useIco = root & "\icons\barcode-generator.ico"
+  If Not fso.FileExists(useIco) Then useIco = ico
+
+  ' 卸载程序：随程序一起放进安装目录，桌面再给一个快捷方式
+  uninst = root & "\卸载.hta"
+  If fso.FileExists(pkgDir & "\卸载.hta") And LCase(pkgDir & "\卸载.hta") <> LCase(uninst) Then
+    fso.CopyFile pkgDir & "\卸载.hta", uninst, True
+  End If
+
+  d = ResolveDesktop()
+  m = ResolvePrograms()
+  RemoveShortcuts d, m
+
+  ' 三个快捷方式：安装（打开本窗口）、使用（直接进入生成页面）、卸载
+  ' 安装程序只在安装包里，快捷方式指回原安装包；安装目录只放运行文件
+  r1 = MakeShortcut(d & "\安装条码工坊.lnk", installerPath, pkgDir, ico, "Barcode Studio - Installer", "")
+  r2 = MakeShortcut(d & "\条码工坊.lnk", root & "\launch-app.vbs", root, useIco, "Barcode Studio - Use", "")
+  r3 = ""
+  If fso.FileExists(uninst) Then
+    r3 = MakeShortcut(d & "\卸载条码工坊.lnk", sh.ExpandEnvironmentStrings("%windir%") & "\System32\mshta.exe", _
+                      root, useIco, "Barcode Studio - Uninstall", Chr(34) & uninst & Chr(34))
+  End If
+  If r1 = "" Or r2 = "" Then
+    Log "[错误] 快捷方式创建失败，请右键本文件选择「以管理员身份运行」。"
+    Exit Sub
+  End If
+  If r3 = "" Then Log "[提示] 卸载快捷方式创建失败，可手动双击安装目录里的 卸载.hta。"
+
+  cfgDir = sh.ExpandEnvironmentStrings("%APPDATA%") & "\BarcodeStudio"
+  If Not fso.FolderExists(cfgDir) Then fso.CreateFolder cfgDir
+  Set tf = fso.CreateTextFile(CfgFile(), True)
+  tf.WriteLine root
+  tf.WriteLine chosen
+  tf.Close
+
+  Log "[完成] 程序位置：" & root
+  Log "桌面快捷方式 1：" & r1
+  Log "  → 打开安装窗口（可改路径重新安装）"
+  Log "桌面快捷方式 2：" & r2
+  Log "  → 直接进入使用页面，不经过安装窗口"
+  If r3 <> "" Then
+    Log "桌面快捷方式 3：" & r3
+    Log "  → 卸载条码工坊（删除程序与快捷方式）"
+  End If
+  ok = True
+End Sub
+
+Sub DoUninstall()
+  Dim d, m
+  d = ResolveDesktop() : m = ResolvePrograms()
+  RemoveShortcuts d, m
+  On Error Resume Next
+  If fso.FileExists(CfgFile()) Then fso.DeleteFile CfgFile(), True
+  Err.Clear : On Error Goto 0
+  Log "[已卸载] 两个快捷方式已删除，程序文件保留在原路径。"
+End Sub
+
+Sub btnBrowse_OnClick
+  Dim shApp, f
+  On Error Resume Next
+  Set shApp = CreateObject("Shell.Application")
+  Set f = shApp.BrowseForFolder(0, "选择安装目录", 0, "")
+  If Not f Is Nothing Then document.getElementById("installPath").value = f.Self.Path
+  Err.Clear : On Error Goto 0
+End Sub
+
+Sub Window_OnLoad
+  Dim tf, saved
+  pkgDir = ScriptDir()
+  window.resizeTo 640, 470
+  document.getElementById("installPath").value = pkgDir
+  If fso.FileExists(CfgFile()) Then
+    On Error Resume Next
+    Set tf = fso.OpenTextFile(CfgFile(), 1)
+    If Not tf.AtEndOfStream Then tf.ReadLine
+    If Not tf.AtEndOfStream Then saved = Trim(tf.ReadLine())
+    tf.Close
+    If saved <> "" Then document.getElementById("installPath").value = saved
+    Err.Clear : On Error Goto 0
+  End If
+  Log "安装路径可修改；安装后会生成「安装条码工坊」和「条码工坊」两个桌面快捷方式。"
+
+  If InStr(LCase(BarcodeStudioSetup.commandLine), "/selftest") > 0 Then
+    Dim ok, rf, d
+    DoInstall ok
+    d = ResolveDesktop()
+    Set rf = fso.CreateTextFile(pkgDir & "\_selftest-result.txt", True)
+    rf.Write "pkgDir=" & pkgDir & vbCrLf & "ok=" & ok & vbCrLf & _
+             "installLnk=" & fso.FileExists(d & "\安装条码工坊.lnk") & vbCrLf & _
+             "useLnk=" & fso.FileExists(d & "\使用条码工坊.lnk") & vbCrLf
+    rf.Close
+    window.close
+  End If
+End Sub
+
+Sub btnMain_OnClick
+  Dim ok
+  DoInstall ok
+End Sub
+
+Sub lnkUninstall_OnClick
+  Dim u
+  u = pkgDir & "\卸载.hta"
+  If Not fso.FileExists(u) Then
+    MsgBox "找不到卸载程序 " & u, vbExclamation, "条码工坊"
+    Exit Sub
+  End If
+  sh.Run "mshta.exe """ & u & """", 1, False
+End Sub
+</script>
+</head>
+<body>
+  <h1>条码工坊</h1>
+  <p class="sub">离线二维码 / 条码生成与识别 · Windows 7 / 8 / 10 / 11 通用</p>
+
+  <div class="box">
+    <span class="lbl">安装路径（可修改）</span>
+    <div class="path-row">
+      <input type="text" id="installPath" spellcheck="false">
+      <input type="button" id="btnBrowse" value="浏览…">
+    </div>
+    <p class="hint">程序文件会复制到这个路径。安装后桌面出现三个快捷方式：「安装条码工坊」「条码工坊」和「卸载条码工坊」。</p>
+  </div>
+
+  <input type="button" id="btnMain" value="安装 / 更新">
+  <div id="status"></div>
+
+  <div class="footer">
+    「条码工坊」双击后直接进入生成页面，不会打开安装窗口，也没有控制台弹窗。
+    <span class="link" id="lnkUninstall">卸载</span>
+  </div>
+</body>
+</html>
